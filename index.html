@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Cloud Storage</title>
+    <style>
+        :root { --primary: #007AFF; --bg: #f2f2f7; --card: #ffffff; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); margin: 0; padding: 15px; color: #333; }
+        
+        /* Header */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 10px 5px; }
+        h1 { font-size: 24px; margin: 0; }
+        
+        /* Floating Action Button */
+        .fab { position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; background: var(--primary); color: white; border: none; border-radius: 50%; font-size: 30px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 10; }
+
+        /* Modal Form */
+        #modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100; backdrop-filter: blur(5px); }
+        .modal-content { background: white; width: 85%; max-width: 450px; margin: 80px auto; padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        
+        label { display: block; font-weight: bold; margin-bottom: 8px; font-size: 14px; }
+        input[type="file"], textarea { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 14px; }
+        textarea { height: 120px; resize: none; }
+
+        .btn-save { background: var(--primary); color: white; border: none; width: 100%; padding: 15px; border-radius: 12px; font-weight: bold; font-size: 16px; }
+
+        /* Grid Cards */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; margin-top: 20px; }
+        .card { background: var(--card); border-radius: 15px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05); position: relative; }
+        .media-preview { width: 100%; aspect-ratio: 1/1; object-fit: cover; background: #eee; }
+        .card-info { padding: 10px; }
+        .card-note { font-size: 12px; color: #666; margin: 5px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .btn-del { background: rgba(255, 71, 87, 0.1); color: #ff4757; border: none; width: 100%; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: bold; margin-top: 5px; }
+
+        /* Empty State */
+        .empty { text-align: center; margin-top: 100px; color: #999; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>NCloud (16Terabyte) Pro 2.1</h1>
+    </div>
+
+    <div id="fileGrid" class="grid">
+        </div>
+
+    <button class="fab" onclick="toggleModal(true)">+</button>
+
+    <div id="modal">
+        <div class="modal-content">
+            <h2 style="margin-top:0">Tambah Data</h2>
+            
+            <label>Pilih Foto atau Video:</label>
+            <input type="file" id="fileInput" accept="image/*,video/*">
+            
+            <label>Teks / Catatan:</label>
+            <textarea id="textInput" placeholder="Tuliskan sesuatu di sini..."></textarea>
+            
+            <button class="btn-save" onclick="saveToStorage()">Simpan ke Memori</button>
+            <button onclick="toggleModal(false)" style="background:none; border:none; color:#999; width:100%; margin-top:10px; cursor:pointer;">Batal</button>
+        </div>
+    </div>
+
+<script>
+    const modal = document.getElementById('modal');
+    const fileGrid = document.getElementById('fileGrid');
+
+    function toggleModal(show) {
+        modal.style.display = show ? 'block' : 'none';
+    }
+
+    function saveToStorage() {
+        const fileInput = document.getElementById('fileInput');
+        const textInput = document.getElementById('textInput');
+        const file = fileInput.files[0];
+
+        if (!file && !textInput.value) {
+            alert("Pilih file atau tulis teks dulu!");
+            return;
+        }
+
+        const reader = new FileReader();
+
+        if (file) {
+            reader.readAsDataURL(file);
+            reader.onload = function() {
+                commitData(reader.result, file.type, file.name, textInput.value);
+            };
+        } else {
+            commitData(null, 'text/plain', 'Hanya Teks', textInput.value);
+        }
+    }
+
+    function commitData(content, type, name, note) {
+        const item = {
+            id: Date.now(),
+            content: content,
+            type: type,
+            name: name,
+            note: note,
+            date: new Date().toLocaleDateString('id-ID')
+        };
+
+        let storage = JSON.parse(localStorage.getItem('myPersonalCloud')) || [];
+        storage.push(item);
+        
+        try {
+            localStorage.setItem('myPersonalCloud', JSON.stringify(storage));
+            // Reset form
+            document.getElementById('fileInput').value = '';
+            document.getElementById('textInput').value = '';
+            toggleModal(false);
+            renderItems();
+        } catch (e) {
+            alert("Memori Browser Penuh! Coba hapus beberapa file lama.");
+        }
+    }
+
+    function renderItems() {
+        const storage = JSON.parse(localStorage.getItem('myPersonalCloud')) || [];
+        fileGrid.innerHTML = '';
+
+        if (storage.length === 0) {
+            fileGrid.innerHTML = '<div class="empty">Belum ada file yang disimpan.</div>';
+            return;
+        }
+
+        storage.forEach(item => {
+            let mediaPreview = '';
+            if (item.content) {
+                if (item.type.includes('image')) {
+                    mediaPreview = `<img class="media-preview" src="${item.content}">`;
+                } else if (item.type.includes('video')) {
+                    mediaPreview = `<video class="media-preview" src="${item.content}"></video>`;
+                }
+            } else {
+                mediaPreview = `<div class="media-preview" style="display:flex; align-items:center; justify-content:center; background:#ddd; color:#888;">📄 Teks</div>`;
+            }
+
+            fileGrid.innerHTML += `
+                <div class="card">
+                    ${mediaPreview}
+                    <div class="card-info">
+                        <p class="card-note"><strong>${item.note || 'Tidak ada teks'}</strong></p>
+                        <small style="font-size:10px; color:#bbb">${item.date}</small>
+                        <button class="btn-del" onclick="removeItem(${item.id})">Hapus</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function removeItem(id) {
+        if(confirm('Hapus file ini?')) {
+            let storage = JSON.parse(localStorage.getItem('myPersonalCloud'));
+            storage = storage.filter(i => i.id !== id);
+            localStorage.setItem('myPersonalCloud', JSON.stringify(storage));
+            renderItems();
+        }
+    }
+
+    // Jalankan saat startup
+    renderItems();
+</script>
+</body>
+</html>
+
